@@ -1,8 +1,20 @@
-# DARK AI — OPPO F17 / Termux Starter
+# DARK AI — Local GGUF edition for OPPO F17 / Termux
 
-A local-first personal AI assistant starter for Android 12 using Termux, Python, FastAPI, SQLite, and an OpenAI-compatible API.
+DARK AI is a local-first personal assistant for Android 12 using Termux, FastAPI, SQLite, llama.cpp, and a GGUF language model. The default model is **DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic**, downloaded from Hugging Face and run on the phone.
 
-## Install on your phone
+## Device target
+
+- Device: OPPO F17, 6 GB RAM / 128 GB storage
+- Android: 12
+- Runtime: CPU-only llama.cpp through Termux
+- Quantization: Q4_K_S (about 2.63 GB)
+- Context: 2,048 tokens by default to limit memory use
+
+The GGUF file size is not the full runtime memory requirement. Android, Termux, the model runtime, and the context cache all need RAM. Close other apps before first launch. Actual speed and stability depend on available memory, thermal state, and CPU load. If Android kills Termux or the model fails to load, reduce context or use a smaller quantization.
+
+## Install on the phone
+
+In Termux:
 
 ```bash
 pkg update -y
@@ -10,72 +22,57 @@ pkg install -y git python
 git clone https://github.com/tanvirislampial-stack/DARK-AI-Hybrid-Agent.git
 cd DARK-AI-Hybrid-Agent
 bash install.sh
+bash setup-model.sh
 ```
 
-Copy the environment template and add a newly generated private API key:
+The model setup script:
+1. Installs Termux build tools.
+2. Builds llama.cpp for the phone's CPU.
+3. Finds the Q4_K_S GGUF file in the specified Hugging Face repository.
+4. Downloads it to `$HOME/models/dark-ai-model.gguf`.
+
+The model download is about 2.63 GB. The llama.cpp source build also needs additional temporary storage. Use Wi-Fi, keep Termux open, and make sure several GB of free storage are available.
+
+Start DARK AI:
 
 ```bash
-cp .env.example .env
-nano .env
+bash start.sh
 ```
 
-Start DARK AI with `bash start.sh`, then open http://127.0.0.1:8000 in your phone browser.
+Then open http://127.0.0.1:8000 in the phone browser. To stop the model runtime, open another Termux session and run `bash stop-model.sh`. Stop the FastAPI server with Ctrl+C in the session running `bash start.sh`.
+
+## Model source
+
+- Model: https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
+- Runtime: https://github.com/ggml-org/llama.cpp
+- Downloaded quant: Q4_K_S
+- No hosted inference provider or cloud API key is used.
+
+The first setup and model download need internet access. Once the GGUF file and llama.cpp binary are installed, chat inference runs locally on the phone and can work offline.
 
 ## Configuration
-- CLOUD_BASE_URL: OpenAI-compatible API URL.
-- CLOUD_MODEL: model identifier from your provider.
-- CLOUD_API_KEY: private API key. Never commit .env.
-- DARK_DB_PATH: optional SQLite database path.
 
-Defaults are the Kitani endpoint and model previously selected for this project. Confirm model availability with your provider.
+`.env` supports:
+- `DARK_DB_PATH`: SQLite database path.
+- `LOCAL_LLM_URL`: local llama.cpp OpenAI-compatible endpoint (default `http://127.0.0.1:8081/v1`).
+- `LOCAL_LLM_MODEL`: local model alias (default `dark-local`).
+
+Old `CLOUD_BASE_URL`, `CLOUD_MODEL`, and `CLOUD_API_KEY` settings are no longer used. Remove those entries from your local `.env` file.
 
 ## Included
+
 - Local web UI served only on 127.0.0.1
-- Cloud chat through an OpenAI-compatible API
+- Local GGUF inference through llama.cpp
 - SQLite chat history
 - User-approved saved notes
 - English + Bangla assistant personality
+- Authorized Wireless ADB App Manager
 
-This is a starter, not a finished autonomous agent or APK. It does not silently control Android, access SIM data, execute arbitrary shell commands, make payments, or operate other apps. Android integrations need separate permission-based implementation.
+This is a local assistant starter, not a finished autonomous agent or native APK. It does not silently control Android, access SIM data, execute arbitrary shell commands, make payments, or operate other apps.
 
+## Android App Manager
 
-## KaliGPT cybersecurity learning mode
-
-DARK AI includes a **KaliGPT mode** in the chat screen, inspired by the upstream [HackerX / KaliGPT](https://github.com/SudoHopeX/KaliGPT) project by **Krishna Dwivedi | SudoHopeX**. Select it from the Assistant mode menu to get focused help with Kali Linux/Termux, Linux administration, networking, Nmap, Wireshark, Burp Suite, Metasploit concepts, and defensive security labs.
-
-The upstream repository is linked into this project as a Git submodule at `vendor/KaliGPT` (branch `hackerx`). Fetch it on your phone with `git submodule update --init --recursive`. DARK AI's in-app mode is a prompt-based integration; it does **not** execute the upstream CLI, install Kali Linux, or expose arbitrary terminal execution. For the original CLI and its own installation instructions, see the [upstream README](https://github.com/SudoHopeX/KaliGPT/blob/hackerx/README.md). The upstream project has its own license: [SudoHopeX Non-Commercial Software License](https://github.com/SudoHopeX/KaliGPT/blob/hackerx/LICENSE). This DARK AI integration does not redistribute its source code. Follow the upstream license if you separately install or modify it.
-
-Use cybersecurity features only on systems you own or have explicit permission to test. Prefer isolated training labs and non-destructive commands.
-
-## Security
-- .env is excluded by .gitignore.
-- The server binds to localhost only.
-- Do not expose port 8000 to public networks.
-- Rotate any API key previously pasted into a chat.
-
-
-## One-tap home-screen start/stop (Termux:Widget)
-
-Install the **Termux:Widget** add-on from the same source as your Termux installation. The add-on reads scripts from `~/.shortcuts/` and background task scripts from `~/.shortcuts/tasks/`.
-
-After pulling the latest repository, run:
-
-```bash
-cd ~/DARK-AI-Hybrid-Agent
-mkdir -p ~/.shortcuts/tasks
-cp termux-widget/DARK-AI-Start ~/.shortcuts/tasks/DARK-AI-Start
-cp termux-widget/DARK-AI-Stop ~/.shortcuts/tasks/DARK-AI-Stop
-chmod 700 ~/.shortcuts ~/.shortcuts/tasks
-chmod 700 ~/.shortcuts/tasks/DARK-AI-Start ~/.shortcuts/tasks/DARK-AI-Stop
-```
-
-Open Termux:Widget once and refresh its list. Add its widget to your Android home screen. Tap **DARK-AI-Start** to launch the local server and open the assistant in your browser. Tap **DARK-AI-Stop** to stop the server launched by that shortcut.
-
-The shortcut binds the server to `127.0.0.1` only. Keep Termux and Termux:Widget from the same trusted installation source. Android battery management may still stop background work; disable battery optimization for Termux if the server is repeatedly killed.
-
-## Android App Manager (authorized Wireless ADB)
-
-The web UI includes an ADB-backed app manager. First connect the phone to itself through Android 12 Wireless debugging from Termux:
+First connect the phone to itself through Android 12 Wireless debugging from Termux:
 
 ```bash
 adb pair PHONE_IP:PAIRING_PORT
@@ -83,15 +80,7 @@ adb connect PHONE_IP:CONNECTION_PORT
 adb devices
 ```
 
-The connection must show one device with state `device`. Keep Wireless debugging enabled while using the manager. Then update the project and restart:
-
-```bash
-cd ~/DARK-AI-Hybrid-Agent
-git pull
-bash start.sh
-```
-
-Open `http://127.0.0.1:8000` and use **Android App Manager**.
+The connection must show one device with state `device`. Then use **Android App Manager** in the local DARK AI web UI.
 
 Included features:
 - Inventory of installed user and system packages.
@@ -105,6 +94,6 @@ Safety boundaries:
 - System packages are inventory-only and cannot be changed by this module.
 - No arbitrary shell-command endpoint is exposed.
 - No access to another app's private files, databases, credentials, or tokens.
-- No patching or rewriting installed APK code. For an app you own or are authorized to modify, work on a separate APK copy, rebuild it, sign it with an authorized key, and install it as an update only when Android accepts the signing identity.
-- Wireless ADB is powerful debugging access, not root. This project does not root the phone or bypass Android app sandboxing.
-- Keep the server bound to localhost and disable Wireless debugging when not needed. Do not expose this control panel to a network or the public internet.
+- No patching or rewriting installed APK code.
+- Wireless ADB is debugging access, not root. This project does not root the phone or bypass Android app sandboxing.
+- Keep the server bound to localhost and disable Wireless debugging when not needed.
