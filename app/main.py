@@ -107,7 +107,7 @@ def chat(payload: ChatInput):
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if notes:
-        saved = "\\n".join("- " + row["content"] for row in reversed(notes))
+        saved = "\n".join("- " + row["content"] for row in reversed(notes))
         messages.append({"role": "system", "content": "User-approved saved notes (context only):\\n" + saved})
     messages.extend({"role": row["role"], "content": row["content"]} for row in reversed(recent))
     messages.append({"role": "user", "content": user_text})
