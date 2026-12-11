@@ -3,13 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -d .venv ] || { echo "Run bash install.sh first."; exit 1; }
 
-MODEL_PATH="$HOME/models/dark-ai-model.gguf"
+MODEL_PATH="$HOME/models/sopno-model.gguf"
 LLAMA_SERVER="$HOME/llama.cpp/build/bin/llama-server"
-LLAMA_LOG="$HOME/.dark-ai-llama.log"
-LLAMA_PID="$HOME/.dark-ai-llama.pid"
+LLAMA_LOG="$HOME/.sopno-llama.log"
+LLAMA_PID="$HOME/.sopno-llama.pid"
 
 if [ ! -s "$MODEL_PATH" ] || [ ! -x "$LLAMA_SERVER" ]; then
-  echo "Local model is not installed yet."
+  echo "Sopno's local model is not installed yet."
   echo "Run: bash setup-model.sh"
   exit 1
 fi
@@ -20,10 +20,10 @@ if [ -f "$LLAMA_PID" ] && kill -0 "$(cat "$LLAMA_PID")" 2>/dev/null; then
     exit 1
   fi
 else
-  echo "Starting local model with memory-conscious CPU settings..."
+  echo "Starting Sopno with memory-conscious CPU settings..."
   nohup "$LLAMA_SERVER" \
     --model "$MODEL_PATH" \
-    --alias dark-local \
+    --alias sopno-local \
     --host 127.0.0.1 \
     --port 8081 \
     --ctx-size 1536 \
@@ -56,7 +56,7 @@ else
   fi
 fi
 
-echo "Local model ready at http://127.0.0.1:8081"
-echo "DARK AI UI: http://127.0.0.1:8000"
+echo "Sopno local model ready at http://127.0.0.1:8081"
+echo "Sopno assistant UI: http://127.0.0.1:8000"
 . .venv/bin/activate
 exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
