@@ -1,12 +1,14 @@
 from pathlib import Path
+import json
 import os
 import sqlite3
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-import httpx
 from pydantic import BaseModel, Field
 from app.device_manager import router as device_manager_router
 
@@ -17,6 +19,7 @@ if not DB_PATH.is_absolute():
     DB_PATH = ROOT / DB_PATH
 LOCAL_LLM_URL = os.getenv("LOCAL_LLM_URL", "http://127.0.0.1:8081/v1").rstrip("/")
 LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "dark-local").strip()
+ENGINE_HEALTH_URL = LOCAL_LLM_URL.removesuffix("/v1") + "/health"
 
 SYSTEM_PROMPT = (
     "You are DARK AI, a capable local technical assistant running on the user's device. "
@@ -27,7 +30,7 @@ SYSTEM_PROMPT = (
     "steps. Never claim an action happened unless it did."
 )
 
-app = FastAPI(title="DARK AI", version="0.2.0")
+app = FastAPI(title="DARK AI", version="0.3.0")
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 app.include_router(device_manager_router)
 
@@ -37,6 +40,14 @@ def connect_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def engine_is_ready() -> bool:
+    try:
+        with urlopen(ENGINE_HEALTH_URL, timeout=1.5) as response:
+            return 200 <= response.status < 300
+    except (URLError, TimeoutError, OSError):
+        return False
 
 
 @app.on_event("startup")
@@ -61,18 +72,14 @@ def home():
 
 @app.get("/api/health")
 def health():
-    engine_online = False
-    try:
-        response = httpx.get("http://127.0.0.1:8081/health", timeout=1.5)
-        engine_online = response.is_success
-    except httpx.RequestError:
-        pass
     return {
         "status": "ok",
-        "runtime": "local",
-        "engine_online": engine_online,
+        "runtime": "local-only",
+        "engine_online": engine_is_ready(),
         "model": LOCAL_LLM_MODEL,
         "storage": "sqlite",
+        "cloud_provider": None,
+        "api_keys_required": False,
     }
 
 
@@ -89,17 +96,11 @@ def chat(payload: ChatInput):
     user_text = payload.message.strip()
     if not user_text:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
-
-    try:
-        response = httpx.get("http://127.0.0.1:8081/health", timeout=1.5)
-        response.raise_for_status()
-    except httpx.RequestError:
+    if not engine_is_ready():
         raise HTTPException(
             status_code=503,
-            detail="Local model is not running. In Termux, run: bash start.sh (after bash setup-model.sh has completed).",
+            detail="Local model is not running. Run bash start.sh after bash setup-model.sh has completed.",
         )
-    except httpx.HTTPStatusError:
-        raise HTTPException(status_code=503, detail="Local model engine is not ready.")
 
     with connect_db() as conn:
         recent = conn.execute("SELECT role, content FROM messages ORDER BY id DESC LIMIT 8").fetchall()
@@ -108,31 +109,33 @@ def chat(payload: ChatInput):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if notes:
         saved = "\n".join("- " + row["content"] for row in reversed(notes))
-        messages.append({"role": "system", "content": "User-approved saved notes (context only):\\n" + saved})
+        messages.append({"role": "system", "content": "User-approved saved notes (context only):\n" + saved})
     messages.extend({"role": row["role"], "content": row["content"]} for row in reversed(recent))
     messages.append({"role": "user", "content": user_text})
 
+    body = json.dumps({
+        "model": LOCAL_LLM_MODEL,
+        "messages": messages,
+        "temperature": 0.6,
+        "max_tokens": 384,
+    }).encode("utf-8")
+    request = Request(
+        LOCAL_LLM_URL + "/chat/completions",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
     try:
-        response = httpx.post(
-            LOCAL_LLM_URL + "/chat/completions",
-            json={
-                "model": LOCAL_LLM_MODEL,
-                "messages": messages,
-                "temperature": 0.6,
-                "max_tokens": 512,
-            },
-            timeout=180.0,
-        )
-        response.raise_for_status()
-        data = response.json()
+        with urlopen(request, timeout=240.0) as response:
+            data = json.loads(response.read().decode("utf-8"))
         answer = data["choices"][0]["message"].get("content") or "(Empty response)"
-    except httpx.HTTPStatusError as exc:
-        detail = exc.response.text[:500]
-        raise HTTPException(status_code=502, detail=f"Local model returned HTTP {exc.response.status_code}: {detail}")
-    except httpx.RequestError as exc:
-        raise HTTPException(status_code=502, detail=f"Could not reach local model: {type(exc).__name__}")
-    except (KeyError, ValueError, IndexError):
-        raise HTTPException(status_code=502, detail="Local model returned an unexpected response.")
+    except HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise HTTPException(status_code=502, detail=f"Local inference engine returned HTTP {exc.code}: {detail}")
+    except (URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach local inference engine: {type(exc).__name__}")
+    except (KeyError, ValueError, IndexError, TypeError):
+        raise HTTPException(status_code=502, detail="Local inference engine returned an unexpected response.")
 
     with connect_db() as conn:
         conn.execute("INSERT INTO messages(role, content) VALUES('user', ?)", (user_text,))
