@@ -1,0 +1,31 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -eu
+
+APP="$HOME/DARK-AI-Hybrid-Agent"
+LOG="$APP/dark-ai.log"
+PIDFILE="$APP/dark-ai.pid"
+
+if [ ! -x "$APP/.venv/bin/python" ]; then
+  echo "DARK AI is not installed. Run: cd ~/DARK-AI-Hybrid-Agent && bash install.sh"
+  exit 1
+fi
+
+if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+  echo "DARK AI is already running."
+else
+  rm -f "$PIDFILE"
+  cd "$APP"
+  nohup "$APP/.venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 8000 >> "$LOG" 2>&1 &
+  echo "$!" > "$PIDFILE"
+  sleep 2
+  if kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    echo "DARK AI started. Opening local assistant..."
+  else
+    rm -f "$PIDFILE"
+    echo "DARK AI failed to start. Check $LOG"
+    tail -n 30 "$LOG"
+    exit 1
+  fi
+fi
+
+termux-open-url "http://127.0.0.1:8000" >/dev/null 2>&1 || true
