@@ -112,6 +112,17 @@ def chat(payload: ChatInput):
         response.raise_for_status()
         data = response.json()
         answer = data["choices"][0]["message"].get("content") or "(Empty response)"
+    except httpx.HTTPStatusError as exc:
+        # Return the provider's diagnostic response, but never expose the API key.
+        provider_detail = exc.response.text[:600].replace(API_KEY, "[redacted]")
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI provider returned HTTP {exc.response.status_code}: {provider_detail or 'No error details returned.'}",
+        )
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not reach AI provider: {type(exc).__name__}")
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail=f"AI provider returned an unexpected response: {type(exc).__name__}")
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AI provider request failed: {type(exc).__name__}")
     with connect_db() as conn:
