@@ -20,22 +20,26 @@ if [ -f "$LLAMA_PID" ] && kill -0 "$(cat "$LLAMA_PID")" 2>/dev/null; then
     exit 1
   fi
 else
-  echo "Starting local model. First load may take a minute..."
+  echo "Starting local model with memory-conscious CPU settings..."
   nohup "$LLAMA_SERVER" \
     --model "$MODEL_PATH" \
     --alias dark-local \
     --host 127.0.0.1 \
     --port 8081 \
-    --ctx-size 2048 \
+    --ctx-size 1536 \
     --threads 4 \
     --threads-batch 4 \
+    --batch-size 64 \
+    --ubatch-size 32 \
+    --cache-type-k q8_0 \
+    --cache-type-v q8_0 \
     --parallel 1 \
     --n-gpu-layers 0 \
     >"$LLAMA_LOG" 2>&1 &
   echo $! > "$LLAMA_PID"
 
   ready=0
-  for _ in $(seq 1 180); do
+  for _ in $(seq 1 240); do
     if curl -fsS http://127.0.0.1:8081/health >/dev/null 2>&1; then
       ready=1
       break
@@ -47,11 +51,12 @@ else
   done
   if [ "$ready" -ne 1 ]; then
     echo "llama-server did not become ready. Recent log:"
-    tail -n 40 "$LLAMA_LOG" || true
+    tail -n 60 "$LLAMA_LOG" || true
     exit 1
   fi
 fi
 
 echo "Local model ready at http://127.0.0.1:8081"
+echo "DARK AI UI: http://127.0.0.1:8000"
 . .venv/bin/activate
 exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
