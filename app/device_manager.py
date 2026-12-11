@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/device", tags=["device-management"])
-PACKAGE_RE = re.compile(r"^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")
+PACKAGE_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 ADB = os.getenv("ADB_PATH", "adb")
 DB_PATH = Path(os.getenv("DARK_DB_PATH", "dark_ai.db"))
 if not DB_PATH.is_absolute():
