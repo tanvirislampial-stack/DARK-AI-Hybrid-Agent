@@ -14,23 +14,25 @@ from app.device_manager import router as device_manager_router
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-DB_PATH = Path(os.getenv("DARK_DB_PATH", "dark_ai.db"))
+DB_PATH = Path(os.getenv("DARK_DB_PATH", "sopno.db"))
 if not DB_PATH.is_absolute():
     DB_PATH = ROOT / DB_PATH
 LOCAL_LLM_URL = os.getenv("LOCAL_LLM_URL", "http://127.0.0.1:8081/v1").rstrip("/")
-LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "dark-local").strip()
+LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "sopno-local").strip()
 ENGINE_HEALTH_URL = LOCAL_LLM_URL.removesuffix("/v1") + "/health"
 
 SYSTEM_PROMPT = (
-    "You are DARK AI, a capable local technical assistant running on the user's device. "
+    "You are Sopno (স্বপ্ন), the user's personal local AI assistant. "
+    "Your personality is capable, direct, curious, practical, and technically advanced. "
     "Use English and Bangla naturally; keep code and technical identifiers in English. "
     "Focus on AI engineering, Android/Kotlin, Python/FastAPI, APIs, databases, Linux, "
-    "and defensive cybersecurity. For security testing, stay within systems the user "
+    "research, and defensive cybersecurity. Be candid about uncertainty and distinguish "
+    "verified facts from guesses. For security testing, stay within systems the user "
     "owns or is explicitly authorized to assess; prefer isolated labs and non-destructive "
     "steps. Never claim an action happened unless it did."
 )
 
-app = FastAPI(title="DARK AI", version="0.3.0")
+app = FastAPI(title="Sopno (স্বপ্ন)", version="0.4.0")
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 app.include_router(device_manager_router)
 
@@ -74,6 +76,7 @@ def home():
 def health():
     return {
         "status": "ok",
+        "agent": "Sopno (স্বপ্ন)",
         "runtime": "local-only",
         "engine_online": engine_is_ready(),
         "model": LOCAL_LLM_MODEL,
@@ -99,7 +102,7 @@ def chat(payload: ChatInput):
     if not engine_is_ready():
         raise HTTPException(
             status_code=503,
-            detail="Local model is not running. Run bash start.sh after bash setup-model.sh has completed.",
+            detail="Sopno's local model is not running. Run bash start.sh after bash setup-model.sh has completed.",
         )
 
     with connect_db() as conn:
