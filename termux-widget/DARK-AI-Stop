@@ -1,0 +1,18 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -eu
+
+APP="$HOME/DARK-AI-Hybrid-Agent"
+PIDFILE="$APP/dark-ai.pid"
+
+if [ -f "$PIDFILE" ]; then
+  PID="$(cat "$PIDFILE")"
+  if kill -0 "$PID" 2>/dev/null; then
+    kill "$PID"
+    echo "DARK AI stop signal sent."
+  else
+    echo "DARK AI was not running."
+  fi
+  rm -f "$PIDFILE"
+else
+  echo "No DARK AI PID file found. If it was started manually, stop it with CTRL+C in its Termux session."
+fi
