@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import httpx
 from pydantic import BaseModel, Field
+from app.device_manager import router as device_manager_router
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -27,6 +28,7 @@ SYSTEM_PROMPT = (
 
 app = FastAPI(title="DARK AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
+app.include_router(device_manager_router)
 
 
 def connect_db():
