@@ -9,9 +9,15 @@ LLAMA_BIN="$LLAMA_DIR/build/bin/llama-server"
 
 echo "[1/4] Installing Termux build tools..."
 pkg update -y
-pkg install -y git cmake clang make curl python
+pkg install -y git cmake clang make curl python libandroid-spawn
 
-echo "[2/4] Building llama.cpp for this phone (CPU mode)..."
+ARCH="$(uname -m)"
+if [ "$ARCH" != "aarch64" ]; then
+  echo "This optimized build expects a 64-bit ARM Android environment (aarch64). Detected: $ARCH"
+  exit 1
+fi
+
+echo "[2/4] Building llama.cpp with ARM KleidiAI CPU kernels..."
 if [ ! -x "$LLAMA_BIN" ]; then
   if [ ! -d "$LLAMA_DIR/.git" ]; then
     git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
@@ -20,9 +26,12 @@ if [ ! -x "$LLAMA_BIN" ]; then
   fi
   cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DGGML_OPENMP=OFF \
-    -DGGML_NATIVE=ON
-  cmake --build "$LLAMA_DIR/build" --target llama-server -j 2
+    -DGGML_NATIVE=ON \
+    -DGGML_CPU_KLEIDIAI=ON \
+    -DGGML_OPENMP=OFF
+  cmake --build "$LLAMA_DIR/build" --target llama-server llama-bench -j 2
+else
+  echo "llama.cpp server already built: $LLAMA_BIN"
 fi
 
 echo "[3/4] Finding the Q4_K_S file on Hugging Face..."
@@ -49,7 +58,8 @@ PY
 MODEL_BYTES=0
 if [ -f "$MODEL_PATH" ]; then MODEL_BYTES="$(wc -c < "$MODEL_PATH" | tr -d ' ')"; fi
 if [ "$MODEL_BYTES" -lt 2400000000 ]; then
-  echo "[4/4] Downloading/resuming model (about 2.63 GB). Keep Termux open and use Wi-Fi..."
+  echo "[4/4] Downloading/resuming Q4_K_S model (about 2.63 GB)..."
+  echo "Use Wi-Fi, keep Termux open, and keep the phone cool."
   curl -L --fail --retry 5 --retry-delay 3 --continue-at - "$MODEL_URL" -o "$MODEL_PATH"
 else
   echo "Model file already exists: $MODEL_PATH"
@@ -65,4 +75,5 @@ echo
 echo "Setup complete."
 echo "Model: $MODEL_PATH"
 echo "Engine: $LLAMA_BIN"
+echo "Benchmark: $LLAMA_DIR/build/bin/llama-bench"
 echo "Next: bash start.sh"
