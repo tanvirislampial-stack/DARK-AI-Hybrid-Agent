@@ -46,15 +46,18 @@ print(f"https://huggingface.co/{repo}/resolve/main/{urllib.parse.quote(name, saf
 PY
 )"
 
-if [ ! -s "$MODEL_PATH" ]; then
-  echo "[4/4] Downloading model (about 2.63 GB). Keep Termux open and use Wi-Fi..."
+MODEL_BYTES=0
+[ -f "$MODEL_PATH" ] && MODEL_BYTES="$(wc -c < "$MODEL_PATH" | tr -d ' ')"
+if [ "$MODEL_BYTES" -lt 2400000000 ]; then
+  echo "[4/4] Downloading/resuming model (about 2.63 GB). Keep Termux open and use Wi-Fi..."
   curl -L --fail --retry 5 --retry-delay 3 --continue-at - "$MODEL_URL" -o "$MODEL_PATH"
 else
   echo "Model file already exists: $MODEL_PATH"
 fi
 
-if [ ! -s "$MODEL_PATH" ]; then
-  echo "Model download failed or produced an empty file."
+MODEL_BYTES="$(wc -c < "$MODEL_PATH" | tr -d ' ')"
+if [ "$MODEL_BYTES" -lt 2400000000 ]; then
+  echo "Model download is incomplete. Run bash setup-model.sh again to resume it."
   exit 1
 fi
 
