@@ -35,7 +35,7 @@ else
   echo $! > "$LLAMA_PID"
 
   ready=0
-  for _ in $(seq 1 90); do
+  for _ in $(seq 1 180); do
     if curl -fsS http://127.0.0.1:8081/health >/dev/null 2>&1; then
       ready=1
       break
