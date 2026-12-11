@@ -18,21 +18,17 @@ if [ "$ARCH" != "aarch64" ]; then
 fi
 
 echo "[2/4] Building llama.cpp with ARM KleidiAI CPU kernels..."
-if [ ! -x "$LLAMA_BIN" ]; then
-  if [ ! -d "$LLAMA_DIR/.git" ]; then
-    git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
-  else
-    git -C "$LLAMA_DIR" pull --ff-only
-  fi
-  cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DGGML_NATIVE=ON \
-    -DGGML_CPU_KLEIDIAI=ON \
-    -DGGML_OPENMP=OFF
-  cmake --build "$LLAMA_DIR/build" --target llama-server llama-bench -j 2
+if [ ! -d "$LLAMA_DIR/.git" ]; then
+  git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
 else
-  echo "llama.cpp server already built: $LLAMA_BIN"
+  git -C "$LLAMA_DIR" pull --ff-only
 fi
+cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DGGML_NATIVE=ON \
+  -DGGML_CPU_KLEIDIAI=ON \
+  -DGGML_OPENMP=OFF
+cmake --build "$LLAMA_DIR/build" --target llama-server llama-bench -j 2
 
 echo "[3/4] Finding the Q4_K_S file on Hugging Face..."
 mkdir -p "$MODEL_DIR"
