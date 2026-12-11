@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from openai import OpenAI
+import httpx
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,9 +86,15 @@ def chat(payload: ChatInput):
     messages.extend({"role": row["role"], "content": row["content"]} for row in reversed(recent))
     messages.append({"role": "user", "content": user_text})
     try:
-        client = OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0)
-        result = client.chat.completions.create(model=MODEL, messages=messages, temperature=0.5)
-        answer = result.choices[0].message.content or "(Empty response)"
+        response = httpx.post(
+            BASE_URL.rstrip("/") + "/chat/completions",
+            headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
+            json={"model": MODEL, "messages": messages, "temperature": 0.5},
+            timeout=60.0,
+        )
+        response.raise_for_status()
+        data = response.json()
+        answer = data["choices"][0]["message"].get("content") or "(Empty response)"
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AI provider request failed: {type(exc).__name__}")
     with connect_db() as conn:
