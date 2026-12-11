@@ -43,3 +43,23 @@ This is a starter, not a finished autonomous agent or APK. It does not silently 
 - The server binds to localhost only.
 - Do not expose port 8000 to public networks.
 - Rotate any API key previously pasted into a chat.
+
+
+## One-tap home-screen start/stop (Termux:Widget)
+
+Install the **Termux:Widget** add-on from the same source as your Termux installation. The add-on reads scripts from `~/.shortcuts/` and background task scripts from `~/.shortcuts/tasks/`.
+
+After pulling the latest repository, run:
+
+```bash
+cd ~/DARK-AI-Hybrid-Agent
+mkdir -p ~/.shortcuts/tasks
+cp termux-widget/DARK-AI-Start ~/.shortcuts/tasks/DARK-AI-Start
+cp termux-widget/DARK-AI-Stop ~/.shortcuts/tasks/DARK-AI-Stop
+chmod 700 ~/.shortcuts ~/.shortcuts/tasks
+chmod 700 ~/.shortcuts/tasks/DARK-AI-Start ~/.shortcuts/tasks/DARK-AI-Stop
+```
+
+Open Termux:Widget once and refresh its list. Add its widget to your Android home screen. Tap **DARK-AI-Start** to launch the local server and open the assistant in your browser. Tap **DARK-AI-Stop** to stop the server launched by that shortcut.
+
+The shortcut binds the server to `127.0.0.1` only. Keep Termux and Termux:Widget from the same trusted installation source. Android battery management may still stop background work; disable battery optimization for Termux if the server is repeatedly killed.
