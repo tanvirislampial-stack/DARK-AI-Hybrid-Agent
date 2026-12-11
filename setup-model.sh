@@ -1,0 +1,65 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+
+MODEL_REPO="mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF"
+MODEL_DIR="$HOME/models"
+MODEL_PATH="$MODEL_DIR/dark-ai-model.gguf"
+LLAMA_DIR="$HOME/llama.cpp"
+LLAMA_BIN="$LLAMA_DIR/build/bin/llama-server"
+
+echo "[1/4] Installing Termux build tools..."
+pkg update -y
+pkg install -y git cmake clang make curl python
+
+echo "[2/4] Building llama.cpp for this phone (CPU mode)..."
+if [ ! -x "$LLAMA_BIN" ]; then
+  if [ ! -d "$LLAMA_DIR/.git" ]; then
+    git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
+  else
+    git -C "$LLAMA_DIR" pull --ff-only
+  fi
+  cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DGGML_OPENMP=OFF \
+    -DGGML_NATIVE=ON
+  cmake --build "$LLAMA_DIR/build" --target llama-server -j 2
+fi
+
+echo "[3/4] Finding the Q4_K_S file on Hugging Face..."
+mkdir -p "$MODEL_DIR"
+MODEL_URL="$(python - "$MODEL_REPO" <<'PY'
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+repo = sys.argv[1]
+api = f"https://huggingface.co/api/models/{repo}/tree/main?recursive=true&expand=false"
+request = urllib.request.Request(api, headers={"User-Agent": "DARK-AI-Termux/1.0"})
+with urllib.request.urlopen(request, timeout=60) as response:
+    entries = json.load(response)
+files = [item["path"] for item in entries if item.get("type") == "file" and item["path"].endswith("Q4_K_S.gguf")]
+if not files:
+    raise SystemExit("Could not find a Q4_K_S GGUF file in the model repository.")
+name = sorted(files)[0]
+print(f"https://huggingface.co/{repo}/resolve/main/{urllib.parse.quote(name, safe='/')}")
+PY
+)"
+
+if [ ! -s "$MODEL_PATH" ]; then
+  echo "[4/4] Downloading model (about 2.63 GB). Keep Termux open and use Wi-Fi..."
+  curl -L --fail --retry 5 --retry-delay 3 --continue-at - "$MODEL_URL" -o "$MODEL_PATH"
+else
+  echo "Model file already exists: $MODEL_PATH"
+fi
+
+if [ ! -s "$MODEL_PATH" ]; then
+  echo "Model download failed or produced an empty file."
+  exit 1
+fi
+
+echo
+echo "Setup complete."
+echo "Model: $MODEL_PATH"
+echo "Engine: $LLAMA_BIN"
+echo "Next: bash start.sh"
