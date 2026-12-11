@@ -80,7 +80,7 @@ If the phone runs out of memory or Android kills Termux:
 1. Keep the context at 1,536 or lower.
 2. Close other apps before starting the model.
 3. Keep only one server slot.
-4. If Q4_K_S still fails to load, manually switch the setup script's selected filename to Q3_K_S (2.12 GB) or Q2_K (1.96 GB) from the same model repository. These smaller quantizations trade quality for lower memory pressure.
+4. If Q4_K_S still fails to load, stop and inspect the llama.cpp log before choosing a smaller quantization from the same repository. Q3_K_S (2.12 GB) and Q2_K (1.96 GB) use less storage and generally reduce memory pressure, with some quality loss.
 5. Do not use `--mlock` on this phone; forcing every model page to remain resident can make memory pressure worse.
 
 A smaller context and quantization reduce memory needs; they do not make the Snapdragon 662 as fast as a desktop CPU. The benchmark output is the source of truth for this individual phone.
