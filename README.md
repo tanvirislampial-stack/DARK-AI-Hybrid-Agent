@@ -63,3 +63,39 @@ chmod 700 ~/.shortcuts/tasks/DARK-AI-Start ~/.shortcuts/tasks/DARK-AI-Stop
 Open Termux:Widget once and refresh its list. Add its widget to your Android home screen. Tap **DARK-AI-Start** to launch the local server and open the assistant in your browser. Tap **DARK-AI-Stop** to stop the server launched by that shortcut.
 
 The shortcut binds the server to `127.0.0.1` only. Keep Termux and Termux:Widget from the same trusted installation source. Android battery management may still stop background work; disable battery optimization for Termux if the server is repeatedly killed.
+
+## Android App Manager (authorized Wireless ADB)
+
+The web UI includes an ADB-backed app manager. First connect the phone to itself through Android 12 Wireless debugging from Termux:
+
+```bash
+adb pair PHONE_IP:PAIRING_PORT
+adb connect PHONE_IP:CONNECTION_PORT
+adb devices
+```
+
+The connection must show one device with state `device`. Keep Wireless debugging enabled while using the manager. Then update the project and restart:
+
+```bash
+cd ~/DARK-AI-Hybrid-Agent
+git pull
+bash start.sh
+```
+
+Open `http://127.0.0.1:8000` and use **Android App Manager**.
+
+Included features:
+- Inventory of installed user and system packages.
+- Package metadata and permission-declaration inspection (not private app data).
+- Launch third-party apps.
+- Install APKs from `/storage/emulated/0/Download`.
+- Enable, disable, or uninstall third-party apps after confirmation.
+- Local SQLite action audit log.
+
+Safety boundaries:
+- System packages are inventory-only and cannot be changed by this module.
+- No arbitrary shell-command endpoint is exposed.
+- No access to another app's private files, databases, credentials, or tokens.
+- No patching or rewriting installed APK code. For an app you own or are authorized to modify, work on a separate APK copy, rebuild it, sign it with an authorized key, and install it as an update only when Android accepts the signing identity.
+- Wireless ADB is powerful debugging access, not root. This project does not root the phone or bypass Android app sandboxing.
+- Keep the server bound to localhost and disable Wireless debugging when not needed. Do not expose this control panel to a network or the public internet.
