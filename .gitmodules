@@ -1,4 +1,0 @@
-[submodule "vendor/KaliGPT"]
-	path = vendor/KaliGPT
-	url = https://github.com/SudoHopeX/KaliGPT.git
-	branch = hackerx
