@@ -19,7 +19,7 @@ cp .env.example .env
 nano .env
 ```
 
-Start DARK AI with `./start.sh`, then open http://127.0.0.1:8000 in your phone browser.
+Start DARK AI with `bash start.sh`, then open http://127.0.0.1:8000 in your phone browser.
 
 ## Configuration
 - CLOUD_BASE_URL: OpenAI-compatible API URL.
