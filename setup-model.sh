@@ -47,7 +47,7 @@ PY
 )"
 
 MODEL_BYTES=0
-[ -f "$MODEL_PATH" ] && MODEL_BYTES="$(wc -c < "$MODEL_PATH" | tr -d ' ')"
+if [ -f "$MODEL_PATH" ]; then MODEL_BYTES="$(wc -c < "$MODEL_PATH" | tr -d ' ')"; fi
 if [ "$MODEL_BYTES" -lt 2400000000 ]; then
   echo "[4/4] Downloading/resuming model (about 2.63 GB). Keep Termux open and use Wi-Fi..."
   curl -L --fail --retry 5 --retry-delay 3 --continue-at - "$MODEL_URL" -o "$MODEL_PATH"
