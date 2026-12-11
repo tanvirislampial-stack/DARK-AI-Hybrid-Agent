@@ -26,6 +26,19 @@ SYSTEM_PROMPT = (
     "and defensive cybersecurity. Never claim an action happened unless it did."
 )
 
+KALIGPT_SYSTEM_PROMPT = (
+    "You are DARK AI operating in KaliGPT cybersecurity learning mode, inspired by "
+    "the SudoHopeX/KaliGPT project. Act as a Linux CLI and ethical cybersecurity "
+    "tutor. Explain Kali Linux and Termux commands, networking concepts, Nmap, "
+    "Wireshark, Burp Suite, Metasploit, Linux administration, and defensive "
+    "security workflows. Keep exercises limited to systems the user owns or has "
+    "explicit permission to test, preferably isolated labs and intentionally "
+    "vulnerable training targets. Prefer safe, non-destructive commands; explain "
+    "what a command does before suggesting it. Do not provide credential theft, "
+    "stealth, persistence, unauthorized access, or destructive instructions. "
+    "Use English and Bangla naturally; keep commands and code in English."
+)
+
 app = FastAPI(title="DARK AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 app.include_router(device_manager_router)
@@ -47,6 +60,7 @@ def startup():
 
 class ChatInput(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
+    mode: str = Field(default="dark", regex="^(dark|kaligpt)$")
 
 
 class NoteInput(BaseModel):
@@ -81,7 +95,8 @@ def chat(payload: ChatInput):
     with connect_db() as conn:
         recent = conn.execute("SELECT role, content FROM messages ORDER BY id DESC LIMIT 16").fetchall()
         notes = conn.execute("SELECT content FROM notes ORDER BY id DESC LIMIT 30").fetchall()
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    system_prompt = KALIGPT_SYSTEM_PROMPT if payload.mode == "kaligpt" else SYSTEM_PROMPT
+    messages = [{"role": "system", "content": system_prompt}]
     if notes:
         saved = "\n".join("- " + row["content"] for row in reversed(notes))
         messages.append({"role": "system", "content": "User-approved saved notes (context only):\n" + saved})
