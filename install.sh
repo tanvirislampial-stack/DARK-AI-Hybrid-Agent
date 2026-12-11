@@ -8,4 +8,4 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 [ -f .env ] || cp .env.example .env
-echo "Installed. Edit .env, then run ./start.sh"
+echo "Python setup complete. Next run: bash setup-model.sh"
