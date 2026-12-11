@@ -38,6 +38,15 @@ Defaults are the Kitani endpoint and model previously selected for this project.
 
 This is a starter, not a finished autonomous agent or APK. It does not silently control Android, access SIM data, execute arbitrary shell commands, make payments, or operate other apps. Android integrations need separate permission-based implementation.
 
+
+## KaliGPT cybersecurity learning mode
+
+DARK AI includes a **KaliGPT mode** in the chat screen, inspired by the upstream [HackerX / KaliGPT](https://github.com/SudoHopeX/KaliGPT) project by **Krishna Dwivedi | SudoHopeX**. Select it from the Assistant mode menu to get focused help with Kali Linux/Termux, Linux administration, networking, Nmap, Wireshark, Burp Suite, Metasploit concepts, and defensive security labs.
+
+This is a prompt-based integration inside DARK AI; it does **not** vendor or execute the upstream KaliGPT CLI, install Kali Linux, or expose arbitrary terminal execution. For the original CLI and its own installation instructions, see the [upstream README](https://github.com/SudoHopeX/KaliGPT/blob/hackerx/README.md). The upstream project has its own license: [SudoHopeX Non-Commercial Software License](https://github.com/SudoHopeX/KaliGPT/blob/hackerx/LICENSE). This DARK AI integration does not redistribute its source code. Follow the upstream license if you separately install or modify it.
+
+Use cybersecurity features only on systems you own or have explicit permission to test. Prefer isolated training labs and non-destructive commands.
+
 ## Security
 - .env is excluded by .gitignore.
 - The server binds to localhost only.
