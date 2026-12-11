@@ -5,7 +5,12 @@
 </style></head><body><header><h1>DARK AI</h1><p>Advanced technical assistant · English + বাংলা</p></header><main>
 <section class="panel"><div id="status">Connecting…</div></section><section class="panel"><div class="messages" id="messages"></div></section>
 <section class="panel"><textarea id="prompt" placeholder="Ask DARK AI… / DARK AI-কে প্রশ্ন করুন"></textarea><div class="actions"><button id="send">Send</button><button class="secondary" id="refresh">Refresh history</button><button class="secondary" id="clear">Clear history</button></div><small>Cloud replies require your private API key in .env.</small></section>
-<section class="panel"><h3>Saved memory / সংরক্ষিত নোট</h3><div class="row"><input id="noteInput" placeholder="Add a note to remember"><button id="saveNote">Save note</button></div><div class="notes" id="notes"></div></section></main>
+<section class="panel"><h3>Saved memory / সংরক্ষিত নোট</h3><div class="row"><input id="noteInput" placeholder="Add a note to remember"><button id="saveNote">Save note</button></div><div class="notes" id="notes"></div></section><section class="panel"><h3>Android App Manager / مدیریت اپ‌ها</h3>
+<div class="actions"><button id="loadApps">Refresh app inventory</button><button class="secondary" id="loadAudit">Activity log</button></div>
+<p><small id="adbStatus">ADB status not checked. Keep Wireless debugging connected in Termux.</small></p>
+<div class="row"><input id="apkPath" placeholder="/storage/emulated/0/Download/example.apk"><button id="installApk">Install APK</button></div>
+<div id="appList" class="notes"></div><pre id="deviceLog" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c7dc"></pre>
+<small>Inventory includes system and user apps. Launch/enable/disable/uninstall actions are limited to third-party apps. Destructive actions require confirmation. This manager does not read private app data or modify installed APK code.</small></section></main>
 <script>
 const el=id=>document.getElementById(id);
 function addMessage(role,content){const d=document.createElement('div');d.className='msg '+role;d.textContent=(role==='user'?'You':'DARK AI')+'\n'+content;el('messages').appendChild(d);el('messages').scrollTop=el('messages').scrollHeight}
