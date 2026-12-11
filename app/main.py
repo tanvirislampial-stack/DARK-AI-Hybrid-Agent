@@ -15,31 +15,19 @@ load_dotenv(ROOT / ".env")
 DB_PATH = Path(os.getenv("DARK_DB_PATH", "dark_ai.db"))
 if not DB_PATH.is_absolute():
     DB_PATH = ROOT / DB_PATH
-BASE_URL = os.getenv("CLOUD_BASE_URL", "https://api.kitani.ai/v1").strip()
-MODEL = os.getenv("CLOUD_MODEL", "qwen/qwen4-35b-a3b-uncensored").strip()
-API_KEY = os.getenv("CLOUD_API_KEY", "").strip()
+LOCAL_LLM_URL = os.getenv("LOCAL_LLM_URL", "http://127.0.0.1:8081/v1").rstrip("/")
+LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "dark-local").strip()
 
 SYSTEM_PROMPT = (
-    "You are DARK AI, a professional advanced technical assistant. "
+    "You are DARK AI, a capable local technical assistant running on the user's device. "
     "Use English and Bangla naturally; keep code and technical identifiers in English. "
-    "Focus on AI engineering, Android/Kotlin, Python/FastAPI, APIs, databases, "
-    "and defensive cybersecurity. Never claim an action happened unless it did."
+    "Focus on AI engineering, Android/Kotlin, Python/FastAPI, APIs, databases, Linux, "
+    "and defensive cybersecurity. For security testing, stay within systems the user "
+    "owns or is explicitly authorized to assess; prefer isolated labs and non-destructive "
+    "steps. Never claim an action happened unless it did."
 )
 
-KALIGPT_SYSTEM_PROMPT = (
-    "You are DARK AI operating in KaliGPT cybersecurity learning mode, inspired by "
-    "the SudoHopeX/KaliGPT project. Act as a Linux CLI and ethical cybersecurity "
-    "tutor. Explain Kali Linux and Termux commands, networking concepts, Nmap, "
-    "Wireshark, Burp Suite, Metasploit, Linux administration, and defensive "
-    "security workflows. Keep exercises limited to systems the user owns or has "
-    "explicit permission to test, preferably isolated labs and intentionally "
-    "vulnerable training targets. Prefer safe, non-destructive commands; explain "
-    "what a command does before suggesting it. Do not provide credential theft, "
-    "stealth, persistence, unauthorized access, or destructive instructions. "
-    "Use English and Bangla naturally; keep commands and code in English."
-)
-
-app = FastAPI(title="DARK AI", version="0.1.0")
+app = FastAPI(title="DARK AI", version="0.2.0")
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 app.include_router(device_manager_router)
 
@@ -60,7 +48,6 @@ def startup():
 
 class ChatInput(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
-    mode: str = Field(default="dark", regex="^(dark|kaligpt)$")
 
 
 class NoteInput(BaseModel):
@@ -74,7 +61,19 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "cloud_configured": bool(API_KEY), "model": MODEL, "storage": "sqlite"}
+    engine_online = False
+    try:
+        response = httpx.get("http://127.0.0.1:8081/health", timeout=1.5)
+        engine_online = response.is_success
+    except httpx.RequestError:
+        pass
+    return {
+        "status": "ok",
+        "runtime": "local",
+        "engine_online": engine_online,
+        "model": LOCAL_LLM_MODEL,
+        "storage": "sqlite",
+    }
 
 
 @app.get("/api/history")
@@ -87,44 +86,54 @@ def history(limit: int = 40):
 
 @app.post("/api/chat")
 def chat(payload: ChatInput):
-    if not API_KEY:
-        raise HTTPException(status_code=503, detail="API key missing. Add CLOUD_API_KEY to .env and restart.")
     user_text = payload.message.strip()
     if not user_text:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    try:
+        response = httpx.get("http://127.0.0.1:8081/health", timeout=1.5)
+        response.raise_for_status()
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=503,
+            detail="Local model is not running. In Termux, run: bash start.sh (after bash setup-model.sh has completed).",
+        )
+    except httpx.HTTPStatusError:
+        raise HTTPException(status_code=503, detail="Local model engine is not ready.")
+
     with connect_db() as conn:
-        recent = conn.execute("SELECT role, content FROM messages ORDER BY id DESC LIMIT 16").fetchall()
-        notes = conn.execute("SELECT content FROM notes ORDER BY id DESC LIMIT 30").fetchall()
-    system_prompt = KALIGPT_SYSTEM_PROMPT if payload.mode == "kaligpt" else SYSTEM_PROMPT
-    messages = [{"role": "system", "content": system_prompt}]
+        recent = conn.execute("SELECT role, content FROM messages ORDER BY id DESC LIMIT 8").fetchall()
+        notes = conn.execute("SELECT content FROM notes ORDER BY id DESC LIMIT 20").fetchall()
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if notes:
-        saved = "\n".join("- " + row["content"] for row in reversed(notes))
-        messages.append({"role": "system", "content": "User-approved saved notes (context only):\n" + saved})
+        saved = "\\n".join("- " + row["content"] for row in reversed(notes))
+        messages.append({"role": "system", "content": "User-approved saved notes (context only):\\n" + saved})
     messages.extend({"role": row["role"], "content": row["content"]} for row in reversed(recent))
     messages.append({"role": "user", "content": user_text})
+
     try:
         response = httpx.post(
-            BASE_URL.rstrip("/") + "/chat/completions",
-            headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
-            json={"model": MODEL, "messages": messages, "temperature": 0.5},
-            timeout=60.0,
+            LOCAL_LLM_URL + "/chat/completions",
+            json={
+                "model": LOCAL_LLM_MODEL,
+                "messages": messages,
+                "temperature": 0.6,
+                "max_tokens": 512,
+            },
+            timeout=180.0,
         )
         response.raise_for_status()
         data = response.json()
         answer = data["choices"][0]["message"].get("content") or "(Empty response)"
     except httpx.HTTPStatusError as exc:
-        # Return the provider's diagnostic response, but never expose the API key.
-        provider_detail = exc.response.text[:600].replace(API_KEY, "[redacted]")
-        raise HTTPException(
-            status_code=502,
-            detail=f"AI provider returned HTTP {exc.response.status_code}: {provider_detail or 'No error details returned.'}",
-        )
+        detail = exc.response.text[:500]
+        raise HTTPException(status_code=502, detail=f"Local model returned HTTP {exc.response.status_code}: {detail}")
     except httpx.RequestError as exc:
-        raise HTTPException(status_code=502, detail=f"Could not reach AI provider: {type(exc).__name__}")
-    except (KeyError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail=f"AI provider returned an unexpected response: {type(exc).__name__}")
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"AI provider request failed: {type(exc).__name__}")
+        raise HTTPException(status_code=502, detail=f"Could not reach local model: {type(exc).__name__}")
+    except (KeyError, ValueError, IndexError):
+        raise HTTPException(status_code=502, detail="Local model returned an unexpected response.")
+
     with connect_db() as conn:
         conn.execute("INSERT INTO messages(role, content) VALUES('user', ?)", (user_text,))
         conn.execute("INSERT INTO messages(role, content) VALUES('assistant', ?)", (answer,))
